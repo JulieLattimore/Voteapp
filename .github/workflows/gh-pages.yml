@@ -1,0 +1,79 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install deps (root)
+        run: npm ci
+
+      - name: Install deps (frontend)
+        run: npm ci --workspace frontend
+
+      - name: Determine basePath from repository
+        id: base
+        shell: bash
+        run: |
+          REPO_FULL="$GITHUB_REPOSITORY"            # e.g. user/repo or user/user.github.io
+          REPO_NAME="${REPO_FULL##*/}"              # repo part
+          OWNER_NAME="${REPO_FULL%%/*}"            # owner part
+          # 如果仓库名是 <owner>.github.io，则 basePath 为空，否则为 /<repo>
+          if [ "$REPO_NAME" = "${OWNER_NAME}.github.io" ]; then
+            echo "base_path=" >> $GITHUB_OUTPUT
+          else
+            echo "base_path=/$REPO_NAME" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build static site (frontend)
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.base.outputs.base_path }}
+          BASE_PATH: ${{ steps.base.outputs.base_path }}
+          NODE_ENV: production
+        run: |
+          npm run build
+
+      - name: Add .nojekyll
+        run: |
+          touch frontend/out/.nojekyll
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+
