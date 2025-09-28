@@ -15,6 +15,9 @@ const MNEMONIC: string =
 const INFURA_API_KEY: string =
   process.env.INFURA_API_KEY ??
   vars.get("INFURA_API_KEY", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz");
+const SEPOLIA_RPC_URL: string =
+  process.env.SEPOLIA_RPC_URL ??
+  vars.get("SEPOLIA_RPC_URL", "");
 
 const config: HardhatUserConfig = {
   defaultNetwork: "hardhat",
@@ -56,7 +59,12 @@ const config: HardhatUserConfig = {
         count: 10,
       },
       chainId: 11155111,
-      url: `https://sepolia.infura.io/v3/${INFURA_API_KEY}`,
+      url:
+        SEPOLIA_RPC_URL && SEPOLIA_RPC_URL.length > 0
+          ? SEPOLIA_RPC_URL
+          : (INFURA_API_KEY && INFURA_API_KEY !== "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+              ? `https://sepolia.infura.io/v3/${INFURA_API_KEY}`
+              : "https://rpc.sepolia.org"),
     },
   },
   paths: {
